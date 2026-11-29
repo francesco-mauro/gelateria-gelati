@@ -304,3 +304,29 @@ test("senza calma la pazienza scende e il cliente se ne va", async ({ page }) =>
   await page.waitForFunction(() => window.banconeProva!.stato().cuori < 3, undefined, { timeout: 60000 });
   expect((await stato(page)).ultimoVoto!.giusto).toBe(false);
 });
+
+test("dopo tutti gli amici c'è la fine del giro e si continua all'infinito", async ({ page }) => {
+  test.setTimeout(360000);
+  const errori = osservaErrori(page);
+  await apri(page);
+  const n = await page.evaluate(() => window.banconeProva!.stato().passati);
+  expect(n).toBe(0);
+  // undici clienti, uno per amico, tutti giusti
+  for (let i = 0; i < 11; i++) {
+    expect((await servi(page)).giusto).toBe(true);
+    if (i < 10) await aspettaCliente(page);
+  }
+  await page.waitForFunction(() => window.fineProva !== undefined);
+  expect(await page.evaluate(() => window.fineProva!.giro)).toBe(true);
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(() => window.fineProva!.schermo("rigioca"));
+  await page.mouse.click(r.x, r.y);
+  await page.waitForFunction(() => window.banconeProva?.stato().fase === "attesa");
+  const s = await stato(page);
+  expect(s.modo).toBe("infinita");
+  expect(s.passati).toBe(11);
+  expect(s.serviti).toBe(11);
+  expect(s.cuori).toBe(3);
+  expect(s.punti).toBeGreaterThan(11 * 100);
+  expect(errori).toEqual([]);
+});

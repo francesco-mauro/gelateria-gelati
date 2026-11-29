@@ -49,5 +49,15 @@ export const TESTI = {
     record: "Record",
     rigioca: "Riapri la gelateria",
     titoloBottone: "Torna al titolo",
+    // la fine del giro, quando tutti gli amici sono passati una volta
+    giroTitolo: "Hai servito tutti!",
+    continua: "Continua all'infinito",
+  },
+  aggiorna: {
+    cerca: "Cerca aggiornamenti",
+    cercando: "Cerco...",
+    nuova: "Versione nuova, la carico",
+    ultima: "Hai l'ultima versione",
+    senzaRete: "Senza rete, riprova dopo",
   },
 };

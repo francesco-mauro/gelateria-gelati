@@ -8,6 +8,7 @@ import { aggiungiServito, fineDiPartita, impostaMuto, leggi, type Archivio } fro
 import { confronta, creaOrdine, gelatoVuoto, qualitaSalsa, type Gelato, type Ordine } from "../../src/logic/ordine";
 import { CUORI, Partita } from "../../src/logic/partita";
 import { moltiplicatore, vota } from "../../src/logic/voto";
+import { cercaAggiornamenti, scriptDellaPagina } from "../../src/logic/aggiorna";
 
 const giusto = (o: Ordine, extra: Partial<Gelato> = {}): Gelato => ({
   base: o.base,
@@ -259,5 +260,77 @@ describe("gusti preferiti oltre le otto vaschette", () => {
   });
   it("i nomi dei gusti stanno sotto la vaschetta", () => {
     for (const g of GUSTI) expect(g.nome.length).toBeLessThanOrEqual(13);
+  });
+});
+
+describe("il giro degli amici e l'infinita", () => {
+  it("dopo un cliente per amico il giro è finito, ognuno è passato una volta sola", () => {
+    const p = new Partita(casoConSeme(31));
+    const visti: string[] = [];
+    for (let i = 0; i < p.clientiGiro; i++) {
+      expect(p.giroFinito).toBe(false);
+      const c = p.prossimoCliente();
+      visti.push(c.amico.id);
+      p.servi(c, giusto(c.ordine), 1);
+    }
+    expect(p.clientiGiro).toBe(AMICI.length);
+    expect(new Set(visti).size).toBe(AMICI.length);
+    expect(p.giroFinito).toBe(true);
+    expect(p.serviti).toBe(AMICI.length);
+  });
+  it("anche i clienti scaduti o sbagliati contano nel giro, finché resta un cuore", () => {
+    const p = new Partita(casoConSeme(32));
+    for (let i = 0; i < p.clientiGiro; i++) {
+      const c = p.prossimoCliente();
+      if (i === 0) p.scaduto();
+      else if (i === 1) p.servi(c, { ...giusto(c.ordine), base: c.ordine.base === "cono" ? "coppetta" : "cono" }, 1);
+      else p.servi(c, giusto(c.ordine), 1);
+    }
+    expect(p.cuori).toBe(1);
+    expect(p.giroFinito).toBe(true);
+  });
+  it("tre cuori persi prima della fine del giro: partita finita, niente fine giro", () => {
+    const p = new Partita(casoConSeme(33));
+    for (let i = 0; i < CUORI; i++) {
+      p.prossimoCliente();
+      p.scaduto();
+    }
+    expect(p.finita).toBe(true);
+    expect(p.giroFinito).toBe(false);
+  });
+  it("continuando all'infinito si tengono cuori e punti e il giro non finisce più", () => {
+    const p = new Partita(casoConSeme(34));
+    for (let i = 0; i < p.clientiGiro; i++) {
+      const c = p.prossimoCliente();
+      p.servi(c, giusto(c.ordine), 1);
+    }
+    const punti = p.punti;
+    p.continua();
+    expect(p.modo).toBe("infinita");
+    expect(p.giroFinito).toBe(false);
+    const c = p.prossimoCliente();
+    expect(c.numero).toBe(AMICI.length);
+    p.servi(c, giusto(c.ordine), 1);
+    expect(p.punti).toBeGreaterThan(punti);
+    expect(p.cuori).toBe(CUORI);
+    expect(p.giroFinito).toBe(false);
+  });
+});
+
+const pagina = (n: string) => `<html><head><script type="module" crossorigin src="/assets/index-${n}.js"></script></head></html>`;
+
+describe("cerca aggiornamenti", () => {
+  it("legge il file del gioco dalla pagina", () => {
+    expect(scriptDellaPagina(pagina("abc"))).toBe("/assets/index-abc.js");
+    expect(scriptDellaPagina('<script type="module" src="/src/main.ts"></script>')).toBeUndefined();
+  });
+  it("nuova se il file è cambiato, ultima se è lo stesso", async () => {
+    expect(await cercaAggiornamenti("/assets/index-abc.js", async () => pagina("xyz"), true)).toBe("nuova");
+    expect(await cercaAggiornamenti("/assets/index-abc.js", async () => pagina("abc"), true)).toBe("ultima");
+  });
+  it("senza rete lo dice, e in sviluppo non c'è niente da aggiornare", async () => {
+    expect(await cercaAggiornamenti("/assets/index-abc.js", async () => pagina("xyz"), false)).toBe("senza-rete");
+    expect(await cercaAggiornamenti("/assets/index-abc.js", () => Promise.reject(new Error("rete")), true)).toBe("senza-rete");
+    expect(await cercaAggiornamenti(undefined, async () => pagina("xyz"), true)).toBe("ultima");
   });
 });

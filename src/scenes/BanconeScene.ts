@@ -79,6 +79,8 @@ export interface StatoProva {
   ultimoVoto?: Voto;
   vaschette: string[];
   aiuto: string;
+  modo: "giro" | "infinita";
+  passati: number;
 }
 
 declare global {
@@ -120,6 +122,8 @@ export class BanconeScene extends Phaser.Scene {
   private testa!: Phaser.GameObjects.Graphics;
   private testoPunti!: Phaser.GameObjects.Text;
   private testoSerie!: Phaser.GameObjects.Text;
+  // nel giro: quanti clienti sono passati su quanti (in alto a destra)
+  private testoGiro!: Phaser.GameObjects.Text;
   private testoAiuto!: Phaser.GameObjects.Text;
   private evidenzia!: Phaser.GameObjects.Graphics;
   private bottiglie = new Map<string, Phaser.GameObjects.Graphics>();
@@ -136,7 +140,8 @@ export class BanconeScene extends Phaser.Scene {
     super("Bancone");
   }
 
-  create(): void {
+  // con `partita` riprende quella del giro finito (il bottone «Continua all'infinito» della fine)
+  create(dati?: { partita?: Partita }): void {
     preparaCamera(this);
     this.H = altoDi(this);
     // il bancone al 40% dell'altezza; le colonne di sinistra e di destra si dividono lo spazio tra il piano e le
@@ -147,7 +152,7 @@ export class BanconeScene extends Phaser.Scene {
     this.passoColonna = (sotto - sopra) / 3;
     this.yColonna = [0, 1, 2].map((i) => sopra + this.passoColonna * (i + 0.5));
     this.yAtt = Math.round(sopra + (sotto - sopra) * 0.42);
-    this.partita = new Partita();
+    this.partita = dati?.partita ?? new Partita();
     this.gel = gelatoVuoto();
     this.cliente = undefined;
     this.ultimoVoto = undefined;
@@ -165,7 +170,8 @@ export class BanconeScene extends Phaser.Scene {
     this.disegnaAttrezzi();
     this.testa = this.add.graphics().setDepth(40);
     this.testoPunti = scritta(this, LARGO / 2, 22, "0", 22, COLORI.bianco).setDepth(41);
-    this.testoSerie = scritta(this, LARGO - 70, 22, "", 14, COLORI.giallo).setDepth(41);
+    this.testoSerie = scritta(this, LARGO - 84, 22, "", 14, COLORI.giallo).setDepth(41);
+    this.testoGiro = scritta(this, LARGO - 24, 22, "", 14, COLORI.bianco).setDepth(41);
     this.aggiornaTesta();
 
     this.gelatoG = this.add.graphics();
@@ -303,12 +309,14 @@ export class BanconeScene extends Phaser.Scene {
     for (let i = 0; i < 3; i++) disegnaCuore(g, 22 + i * 26, 20, i < this.partita.cuori);
     this.testoPunti.setText(String(this.partita.punti));
     this.testoSerie.setText(this.partita.serie >= 1 ? `serie ×${(1 + Math.min(this.partita.serie, 5) * 0.1).toFixed(1)}` : "");
+    const p = this.partita;
+    this.testoGiro.setText(p.modo === "giro" ? `${Math.min(p.passati, p.clientiGiro)}/${p.clientiGiro}` : "∞");
   }
 
   // ---------- clienti ----------
 
   private prossimo(): void {
-    if (this.partita.finita) {
+    if (this.partita.finita || this.partita.giroFinito) {
       this.chiudi();
       return;
     }
@@ -841,7 +849,14 @@ export class BanconeScene extends Phaser.Scene {
     this.time.delayedCall(200, () => {
       this.cameras.main.fadeOut(300, 91, 58, 74);
       this.time.delayedCall(320, () =>
-        this.scene.start("Fine", { punti: this.partita.punti, serviti: this.partita.serviti, stelle: this.partita.stelle }),
+        this.scene.start("Fine", {
+          punti: this.partita.punti,
+          serviti: this.partita.serviti,
+          stelle: this.partita.stelle,
+          giro: this.partita.giroFinito,
+          clientiGiro: this.partita.clientiGiro,
+          partita: this.partita,
+        }),
       );
     });
   }
@@ -863,6 +878,8 @@ export class BanconeScene extends Phaser.Scene {
       ultimoVoto: this.ultimoVoto,
       vaschette: [...this.partita.vaschette],
       aiuto: this.aiutoAttuale(),
+      modo: this.partita.modo,
+      passati: this.partita.passati,
     };
   }
 

@@ -1,21 +1,33 @@
 // La fine della partita: punti, clienti serviti, stelle, il record (e la festa se è nuovo), due bottoni:
 // riaprire subito la gelateria o tornare al titolo.
+// A fine giro (tutti gli amici passati una volta, con almeno un cuore) il titolo è «Hai servito tutti!» e il primo
+// bottone continua la stessa partita all'infinito, con gli stessi cuori e punti.
 import * as Phaser from "phaser";
 import { suona } from "../audio/suoni";
 import { TESTI } from "../data/testi";
 import { disegnaMuro, disegnaStella, disegnaTenda } from "../disegno/negozio";
 import { COLORI, LARGO, altoDi, preparaCamera, scritta } from "../disegno/stile";
 import { fineDiPartita, leggi } from "../logic/memoria";
+import type { Partita } from "../logic/partita";
 
 export interface DatiFine {
   punti: number;
   serviti: number;
   stelle: number;
+  giro?: boolean;
+  clientiGiro?: number;
+  partita?: Partita;
 }
 
 declare global {
   interface Window {
-    fineProva?: { nuovoRecord: boolean; record: number; apertaAlle: number; schermo(nome: "rigioca" | "titolo"): { x: number; y: number } };
+    fineProva?: {
+      nuovoRecord: boolean;
+      record: number;
+      apertaAlle: number;
+      giro: boolean;
+      schermo(nome: "rigioca" | "titolo"): { x: number; y: number };
+    };
   }
 }
 
@@ -42,7 +54,8 @@ export class FineScene extends Phaser.Scene {
     card.fillStyle(0xffffff, 1);
     card.fillRoundedRect(24, top, LARGO - 48, 330, 18);
 
-    scritta(this, cx, top + 40, TESTI.fine.titolo, 32, COLORI.testa);
+    const giro = d.giro === true && d.partita !== undefined;
+    scritta(this, cx, top + 40, giro ? TESTI.fine.giroTitolo : TESTI.fine.titolo, giro ? 28 : 32, COLORI.testa);
     scritta(this, cx, top + 92, TESTI.fine.punti, 15, COLORI.scuro).setAlpha(0.7);
     const p = scritta(this, cx, top + 128, "0", 46, COLORI.tenda);
     this.tweens.addCounter({
@@ -51,7 +64,8 @@ export class FineScene extends Phaser.Scene {
       duration: Math.min(1200, 300 + d.punti),
       onUpdate: (t) => p.setText(String(Math.round(t.getValue() ?? 0))),
     });
-    scritta(this, cx, top + 182, `${TESTI.fine.serviti}: ${d.serviti}`, 17, COLORI.scuro);
+    const su = giro && d.clientiGiro !== undefined ? ` su ${d.clientiGiro}` : "";
+    scritta(this, cx, top + 182, `${TESTI.fine.serviti}: ${d.serviti}${su}`, 17, COLORI.scuro);
     const st = scritta(this, cx + 12, top + 220, `${TESTI.fine.stelle}: ${d.stelle}`, 17, COLORI.scuro);
     const sg = this.add.graphics();
     disegnaStella(sg, st.x - st.displayWidth / 2 - 18, top + 220, 12, true);
@@ -74,7 +88,7 @@ export class FineScene extends Phaser.Scene {
       b.fillRoundedRect(cx - 130, y - 25, 260, 50, 25);
       scritta(this, cx, y, testo, 18, COLORI.bianco);
     };
-    bottone(yR, TESTI.fine.rigioca, COLORI.tenda);
+    bottone(yR, giro ? TESTI.fine.continua : TESTI.fine.rigioca, COLORI.tenda);
     bottone(yR + 64, TESTI.fine.titoloBottone, COLORI.bancoBordo);
 
     // per i primi 700 ms i tocchi non contano: chi stava ancora toccando il bancone non salta i punti per sbaglio
@@ -88,7 +102,12 @@ export class FineScene extends Phaser.Scene {
       via = true;
       suona("tocco");
       this.cameras.main.fadeOut(220, 91, 58, 74);
-      this.time.delayedCall(240, () => this.scene.start(dove));
+      this.time.delayedCall(240, () => {
+        if (giro && dove === "Bancone") {
+          d.partita!.continua();
+          this.scene.start("Bancone", { partita: d.partita });
+        } else this.scene.start(dove);
+      });
     });
 
     if (/[?&]prova(?:[&=]|$)/.test(window.location.search)) {
@@ -96,6 +115,7 @@ export class FineScene extends Phaser.Scene {
         nuovoRecord: nuovo,
         record,
         apertaAlle: pronto - 700,
+        giro,
         schermo: (nome) => {
           const cam = this.cameras.main;
           const r = this.game.canvas.getBoundingClientRect();

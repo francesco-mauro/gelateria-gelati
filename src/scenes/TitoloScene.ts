@@ -9,6 +9,7 @@ import { creaAmico } from "../disegno/amico";
 import { disegnaBase, disegnaPallina, disegnaSalsa } from "../disegno/gelato";
 import { disegnaMuro, disegnaTenda } from "../disegno/negozio";
 import { COLORI, LARGO, altoDi, esa, preparaCamera, scritta } from "../disegno/stile";
+import { cercaNelBrowser } from "../logic/aggiorna";
 import { leggi } from "../logic/memoria";
 
 export function iconaSuono(scene: Phaser.Scene, x: number, y: number): { gestisci(p: Phaser.Input.Pointer): boolean } {
@@ -49,6 +50,7 @@ export class TitoloScene extends Phaser.Scene {
 
   create(): void {
     this.partito = false;
+    this.cercando = false;
     preparaCamera(this);
     const H = altoDi(this);
     const g = this.add.graphics();
@@ -102,8 +104,38 @@ export class TitoloScene extends Phaser.Scene {
 
     const suono = iconaSuono(this, LARGO - 34, 22);
     scritta(this, 60, 22, TESTI.dedica, 14, COLORI.bianco);
+    // «Cerca aggiornamenti», piccolo in fondo al bancone: un tocco lì non apre la gelateria
+    const yAgg = H - 14;
+    const agg = scritta(this, LARGO / 2, yAgg, TESTI.aggiorna.cerca, 12, COLORI.bianco).setDepth(4).setAlpha(0.85);
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
-      if (!suono.gestisci(p)) this.parti();
+      if (suono.gestisci(p)) return;
+      if (Math.abs(p.worldY - yAgg) <= 12 && Math.abs(p.worldX - LARGO / 2) <= 90) {
+        this.aggiorna(agg);
+        return;
+      }
+      this.parti();
+    });
+  }
+
+  private cercando = false;
+
+  private aggiorna(t: Phaser.GameObjects.Text): void {
+    if (this.cercando || this.partito) return;
+    this.cercando = true;
+    suona("tocco");
+    t.setText(TESTI.aggiorna.cercando);
+    void cercaNelBrowser().then((esito) => {
+      if (!t.active) return;
+      if (esito === "nuova") {
+        t.setText(TESTI.aggiorna.nuova);
+        this.time.delayedCall(600, () => window.location.reload());
+        return;
+      }
+      t.setText(esito === "ultima" ? TESTI.aggiorna.ultima : TESTI.aggiorna.senzaRete);
+      this.time.delayedCall(2200, () => {
+        if (t.active) t.setText(TESTI.aggiorna.cerca);
+        this.cercando = false;
+      });
     });
   }
 

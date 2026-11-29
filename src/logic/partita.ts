@@ -21,12 +21,20 @@ export interface Cliente {
   cambio?: { indice: number; da: string; a: string };
 }
 
+// La partita parte nel giro: ogni amico passa una volta sola (scelta di Francesco del 29 novembre 2026, 13:29: «serve
+// una fine, magari tutti gli amici 1 volta sola e poi una modalità endless avanti»). Se il giro finisce con almeno un
+// cuore c'è la schermata di fine giro, e da lì si continua all'infinito con gli stessi cuori e gli stessi punti.
+export type Modo = "giro" | "infinita";
+
 export class Partita {
   cuori = CUORI;
   punti = 0;
   serviti = 0;
   serie = 0;
   stelle = 0;
+  modo: Modo = "giro";
+  // i clienti andati via, serviti bene, male o scaduti
+  passati = 0;
   private numero = 0;
   private sacchetto: Amico[] = [];
   private ultimo?: string;
@@ -41,6 +49,19 @@ export class Partita {
 
   get finita(): boolean {
     return this.cuori <= 0;
+  }
+
+  // quanti clienti ha il giro: uno per amico
+  get clientiGiro(): number {
+    return this.amici.length;
+  }
+
+  get giroFinito(): boolean {
+    return this.modo === "giro" && !this.finita && this.passati >= this.clientiGiro;
+  }
+
+  continua(): void {
+    this.modo = "infinita";
   }
 
   prossimoCliente(): Cliente {
@@ -72,6 +93,7 @@ export class Partita {
 
   servi(c: Cliente, g: Gelato, frazioneRimasta: number): Voto {
     const v = vota(c.ordine, g, frazioneRimasta, this.serie);
+    this.passati++;
     if (v.giusto) {
       this.punti += v.punti;
       this.serviti++;
@@ -85,6 +107,7 @@ export class Partita {
 
   // Il cliente se n'è andato senza gelato.
   scaduto(): void {
+    this.passati++;
     this.perdiCuore();
   }
 
