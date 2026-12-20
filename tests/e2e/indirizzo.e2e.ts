@@ -9,8 +9,9 @@ test("dal titolo si copia l'indirizzo senza avviare il gioco", async ({ page }, 
   await expect(esito).toBeEmpty();
   await expect(esito).toHaveCSS("display", "block");
   await expect(esito).toHaveCSS("margin-top", "0px");
-  expect(await esito.evaluate(el => el.previousElementSibling?.textContent))
-    .toBe(info.project.name === "iphone" ? "Copia indirizzo" : "Apri nel browser");
+  const ricarica = pannello.getByText("Ricarica da capo");
+  expect(await ricarica.evaluate(el => el.previousElementSibling?.textContent)).toBe("Copia indirizzo");
+  expect(await ricarica.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(44);
   await expect(pannello).toContainText(url.host);
   await expect(pannello.getByText("Apri nel browser")).toHaveCount(info.project.name === "iphone" ? 0 : 1);
   await page.evaluate(() => {
@@ -35,6 +36,53 @@ test("dal titolo si copia l'indirizzo senza avviare il gioco", async ({ page }, 
   await expect(pannello).toBeHidden();
   expect(await page.evaluate(() => window.giocoProva?.scene.isActive("Titolo"))).toBe(true);
 });
+
+for (const modo of ["browser", "standalone", "fullscreen"]) {
+  test(`Android in ${modo}`, async ({ page }) => {
+    await page.addInitScript(modalita => {
+      Object.defineProperty(navigator, "userAgent", { value: "Mozilla Android" });
+      const cerca = window.matchMedia.bind(window);
+      window.matchMedia = query => cerca(query.includes(`(display-mode: ${modalita})`) ? "all" : query);
+    }, modo);
+    await page.goto("/?prova");
+    await page.getByText("Indirizzo web").tap();
+    await expect(page.getByText("Apri nel browser")).toHaveCount(0);
+    await expect(page.getByText("Ricarica da capo")).toBeVisible();
+    await expect(page.getByText("Per aprirla in Chrome")).toHaveCount(modo === "browser" ? 0 : 1);
+  });
+}
+
+for (const errore of ["senza rete", "500", "tempo scaduto"]) {
+  test(`ricarica con doppio tocco, ${errore}`, async ({ page }) => {
+    await page.goto("/?prova");
+    await page.getByText("Indirizzo web").tap();
+    await page.clock.install();
+    const ricarica = page.getByText("Ricarica da capo");
+    await ricarica.evaluate((el, erroreSimulato) => {
+      document.title = "";
+      navigator.serviceWorker.getRegistration = async () => {
+        document.title += "registrazione";
+        return undefined;
+      };
+      window.fetch = () => {
+        document.title += "rete";
+        return new Promise<Response>((resolve, reject) => {
+          if (erroreSimulato === "500") setTimeout(() => resolve(new Response(null, { status: 500 })), 1000);
+          if (erroreSimulato === "senza rete") setTimeout(() => reject(new Error("rete")), 1000);
+        });
+      };
+      el.dispatchEvent(new Event("click"));
+      el.dispatchEvent(new Event("click"));
+    }, errore);
+    await expect(ricarica).toBeDisabled();
+    await expect(page.getByRole("status")).toHaveText("Ricarico...");
+    await page.clock.fastForward(8000);
+    await expect(ricarica).toBeEnabled();
+    await expect(page.getByRole("status")).toHaveText("Serve la rete: non ho toccato niente.");
+    await expect(page).toHaveTitle("rete");
+    await expect(page).toHaveURL(/\?prova$/);
+  });
+}
 
 test("i comandi isolano gli eventi da Phaser e mantengono la tastiera nativa", async ({ page }) => {
   await page.goto("/?prova");

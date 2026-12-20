@@ -2,7 +2,7 @@
 import type Phaser from "phaser";
 import { TESTI } from "../data/testi";
 import { COLORI, esa, FONT, LARGO } from "../disegno/stile";
-import { indirizzoWeb } from "../logic/indirizzo";
+import { indirizzoWeb, ricaricaDaCapo } from "../logic/indirizzo";
 import stile from "./indirizzo.module.css";
 
 export function aggiungiIndirizzo(scena: Phaser.Scene): HTMLDialogElement {
@@ -16,7 +16,7 @@ export function aggiungiIndirizzo(scena: Phaser.Scene): HTMLDialogElement {
   }
 
   const testi = TESTI.web;
-  const web = indirizzoWeb(location, navigator);
+  const web = indirizzoWeb(location, navigator, matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches);
   const pannello = document.createElement("dialog");
   pannello.className = stile.indirizzo;
   pannello.setAttribute("aria-label", testi.titolo);
@@ -37,18 +37,29 @@ export function aggiungiIndirizzo(scena: Phaser.Scene): HTMLDialogElement {
       esito.textContent = testi.manuale;
     }
   });
-  pannello.append(titolo, sito, copia);
+  const ricarica = tasto(testi.ricarica, async () => {
+    if (ricarica.disabled) return;
+    ricarica.disabled = true;
+    esito.textContent = testi.ricarico;
+    const partita = await ricaricaDaCapo(web.indirizzo);
+    if (partita) await new Promise(resolve => setTimeout(resolve, 10000));
+    ricarica.disabled = false;
+    esito.textContent = partita ? "" : testi.senzaRete;
+  });
+  pannello.append(titolo, sito, copia, ricarica);
   if (web.mostraApri) {
-    pannello.append(tasto(testi.apri, () => {
-      if (web.intent) location.href = web.intent;
-      else window.open(web.indirizzo, "_blank", "noopener");
-    }));
+    pannello.append(tasto(testi.apri, () => window.open(web.indirizzo, "_blank", "noopener")));
+  }
+  if (web.mostraNotifica) {
+    const nota = document.createElement("small");
+    nota.textContent = testi.chrome;
+    pannello.append(nota);
   }
   pannello.append(esito, tasto(testi.chiudi, () => pannello.close()));
 
   const ingresso = tasto(testi.titolo, () => {
     sito.textContent = web.host;
-    esito.textContent = "";
+    if (!ricarica.disabled) esito.textContent = "";
     pannello.showModal();
   });
   ingresso.className = stile.indirizzo;

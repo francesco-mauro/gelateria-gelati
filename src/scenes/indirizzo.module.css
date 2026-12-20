@@ -39,5 +39,7 @@ dialog.indirizzo {
   background: var(--banco);
 }
 .indirizzo button:last-child { background: transparent; }
+.indirizzo button:disabled { opacity: 0.5; cursor: default; }
+.indirizzo small { display: block; margin-top: 10px; }
 .indirizzo [role="status"] { font-size: 14px; }
 .indirizzo [role="status"]:not(:empty) { margin-top: 10px; }
