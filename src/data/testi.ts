@@ -53,6 +53,14 @@ export const TESTI = {
     giroTitolo: "Hai servito tutti!",
     continua: "Continua all'infinito",
   },
+  web: {
+    titolo: "Indirizzo web",
+    copia: "Copia indirizzo",
+    copiato: "Indirizzo copiato",
+    manuale: "Seleziona l’indirizzo e copialo a mano.",
+    apri: "Apri nel browser",
+    chiudi: "Chiudi",
+  },
   aggiorna: {
     cerca: "Cerca aggiornamenti",
     cercando: "Cerco...",

@@ -1,6 +1,6 @@
 // Il titolo: la tenda, «Gelateria Gelati» (Gelati è il cognome di Laura), un cono grande che dondola, gli amici che
 // spuntano da dietro il bancone, il record e l'invito a toccare. In alto a destra l'altoparlante per togliere il
-// suono. Un tocco apre il bancone.
+// suono. In fondo gli aggiornamenti e l'indirizzo web. Un tocco altrove apre il bancone.
 import * as Phaser from "phaser";
 import { cambiaMuto, eMuto, suona } from "../audio/suoni";
 import { TESTI } from "../data/testi";
@@ -11,6 +11,7 @@ import { disegnaMuro, disegnaTenda } from "../disegno/negozio";
 import { COLORI, LARGO, altoDi, esa, preparaCamera, scritta } from "../disegno/stile";
 import { cercaNelBrowser } from "../logic/aggiorna";
 import { leggi } from "../logic/memoria";
+import { aggiungiIndirizzo } from "./indirizzo";
 
 export function iconaSuono(scene: Phaser.Scene, x: number, y: number): { gestisci(p: Phaser.Input.Pointer): boolean } {
   const g = scene.add.graphics().setDepth(50);
@@ -97,19 +98,21 @@ export class TitoloScene extends Phaser.Scene {
     banco.fillRect(0, H - 124, LARGO, 10);
 
     const record = leggi().record;
-    if (record > 0) scritta(this, LARGO / 2, H - 86, `${TESTI.record}: ${record}`, 20, COLORI.scuro).setDepth(4);
-    const invito = scritta(this, LARGO / 2, H - 46, TESTI.tocca, 22, COLORI.bianco).setDepth(4);
+    if (record > 0) scritta(this, LARGO / 2, H - 96, `${TESTI.record}: ${record}`, 20, COLORI.scuro).setDepth(4);
+    const invito = scritta(this, LARGO / 2, H - 62, TESTI.tocca, 22, COLORI.bianco).setDepth(4);
     invito.setShadow(0, 2, esa(COLORI.bancoBordo), 0);
     this.tweens.add({ targets: invito, scale: 1.08, duration: 650, yoyo: true, repeat: -1, ease: "Sine.inOut" });
 
     const suono = iconaSuono(this, LARGO - 34, 22);
     scritta(this, 60, 22, TESTI.dedica, 14, COLORI.bianco);
     // «Cerca aggiornamenti», piccolo in fondo al bancone: un tocco lì non apre la gelateria
-    const yAgg = H - 14;
-    const agg = scritta(this, LARGO / 2, yAgg, TESTI.aggiorna.cerca, 12, COLORI.bianco).setDepth(4).setAlpha(0.85);
+    const yAgg = H - 22;
+    const agg = scritta(this, LARGO / 4, yAgg, TESTI.aggiorna.cerca, 12, COLORI.scuro).setDepth(4);
+    const pannello = aggiungiIndirizzo(this);
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
+      if (pannello.open) return;
       if (suono.gestisci(p)) return;
-      if (Math.abs(p.worldY - yAgg) <= 12 && Math.abs(p.worldX - LARGO / 2) <= 90) {
+      if (Math.abs(p.worldY - yAgg) <= 22 && p.worldX <= LARGO / 2) {
         this.aggiorna(agg);
         return;
       }

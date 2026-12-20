@@ -1,0 +1,43 @@
+button.indirizzo, .indirizzo button {
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: bold;
+  color: inherit;
+}
+
+button.indirizzo {
+  position: fixed;
+  transform: translateY(-100%);
+  padding: 0;
+}
+
+dialog.indirizzo {
+  box-sizing: border-box;
+  width: min(320px, 92vw);
+  border: none;
+  border-radius: 20px;
+  padding: 22px;
+  text-align: center;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.indirizzo::backdrop { background: rgb(0 0 0 / 45%); }
+.indirizzo strong { font-size: 20px; }
+.indirizzo p {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+.indirizzo button {
+  width: 100%;
+  margin-top: 6px;
+  border-radius: 14px;
+  background: var(--banco);
+}
+.indirizzo button:last-child { background: transparent; }
+.indirizzo [role="status"] { font-size: 14px; }
+.indirizzo [role="status"]:not(:empty) { margin-top: 10px; }
